@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVS Madewell Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one narrow column, big result card on top, inputs below, line-by-line breakdown last. */
+:root {
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --ink: #141a2b;
+  --muted: #5b6579;
+  --accent: #2f4bd8;
+  --line: #d9deea;
+  --good: #14744a;
+  --bad: #b8321f;
+  --hi: #fff3a8;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1220; --surface: #171c2f; --ink: #eceffa; --muted: #98a2bd;
+    --accent: #93a5ff; --line: #2b3250; --good: #5fd39b; --bad: #ff8f7d; --hi: #4a4300;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1220; --surface: #171c2f; --ink: #eceffa; --muted: #98a2bd;
+  --accent: #93a5ff; --line: #2b3250; --good: #5fd39b; --bad: #ff8f7d; --hi: #4a4300;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.4;
+  padding: 16px 16px 48px;
+}
+main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: var(--font-display); font-size: 22px; margin: 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.tab { border: 0; background: transparent; padding: 12px; border-radius: 9px; font-weight: 600; font-size: 17px; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--accent); color: #fff; }
+:root[data-theme="dark"] .tab[aria-selected="true"], :root:not([data-theme="light"]) .tab[aria-selected="true"] { color: #0e1220; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .tab[aria-selected="true"] { color: #fff; } }
+.ghost { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 14px; font-size: 14px; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.result { display: flex; flex-direction: column; gap: 4px; }
+.result .label { color: var(--muted); font-size: 14px; }
+.result .big { font-family: var(--font-display); font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.result .note { font-size: 14px; font-weight: 500; }
+.pay { color: var(--bad); }
+.free { color: var(--good); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 13px; color: var(--muted); font-weight: 500; }
+.field input[type="text"] {
+  width: 100%; font: inherit; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink);
+}
+.field.key input[type="text"] { background: var(--hi); border-color: transparent; color: var(--ink); }
+:root[data-theme="dark"] .field.key input[type="text"] { color: #fff7c2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .field.key input[type="text"] { color: #fff7c2; } }
+.hint { font-size: 12px; color: var(--muted); }
+.span2 { grid-column: 1 / -1; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 4px 0; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.rows { display: flex; flex-direction: column; }
+.row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.row:last-child { border-bottom: 0; }
+.row span:first-child { color: var(--muted); }
+.row b { font-weight: 600; }
+.row.total { font-size: 18px; }
+.row.total span:first-child { color: var(--ink); font-weight: 600; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cols .card h2 { font-family: var(--font-display); font-size: 16px; margin: 0 0 12px; }
+.cols .card .big { font-size: 34px; }
+.cols .result { padding: 0; }
+.cols .rows .row { flex-direction: column; gap: 0; }
+@media (min-width: 420px) { .cols .rows .row { flex-direction: row; } }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: no-preference) { .tab { transition: background .15s; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Deal Calculator</h1>
+    <button class="ghost" id="reset" type="button">Reset</button>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-cvs" aria-selected="true" data-tab="cvs" type="button">CVS</button>
+    <button class="tab" role="tab" id="tab-madewell" aria-selected="false" data-tab="madewell" type="button">Madewell</button>
+  </div>
+
+  <!-- CVS -->
+  <section id="cvs" class="panel" aria-labelledby="tab-cvs">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card result" aria-live="polite">
+        <div class="label">Out of pocket</div>
+        <div class="big" id="c-out">$0.00</div>
+        <div class="note" id="c-note"></div>
+      </div>
+
+      <div class="card">
+        <div class="grid">
+          <div class="field key"><label for="c-price">Regular price ($)</label><input type="text" inputmode="decimal" id="c-price" value="7.79" autocomplete="off"></div>
+          <div class="field key"><label for="c-qty">QTY</label><input type="text" inputmode="numeric" id="c-qty" value="2" autocomplete="off"></div>
+          <div class="field"><label for="c-pct">Deal % off</label><input type="text" inputmode="decimal" id="c-pct" value="" placeholder="vd: 40" autocomplete="off"><span class="hint" id="c-pct-hint">QTY 2+ là Buy 1 Get X% off, QTY 1 là X% off thường</span></div>
+          <div class="field"><label for="c-off">$ off (coupon, trước thuế)</label><input type="text" inputmode="decimal" id="c-off" value="8.5" autocomplete="off"></div>
+          <div class="field"><label for="c-maf">Maf coupon ($)</label><input type="text" inputmode="decimal" id="c-maf" value="" autocomplete="off"></div>
+          <div class="field"><label for="c-eb">ExtraBucks ($)</label><input type="text" inputmode="decimal" id="c-eb" value="5" autocomplete="off"></div>
+          <div class="field"><label for="c-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="c-tax" value="9.375" autocomplete="off"></div>
+          <div class="field" style="justify-content:flex-end">
+            <label class="check"><input type="checkbox" id="c-maf-pre" checked> Maf trừ trước thuế</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card rows" id="c-rows"></div>
+    </div>
+  </section>
+
+  <!-- Madewell -->
+  <section id="madewell" class="panel" aria-labelledby="tab-madewell" hidden>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <div class="grid">
+          <div class="field key span2"><label for="m-price">Regular price ($), nhập 1 lần, 2 cột tự theo</label><input type="text" inputmode="decimal" id="m-price" value="24.99" autocomplete="off"></div>
+          <div class="field"><label for="m-disc">Discount (%)</label><input type="text" inputmode="decimal" id="m-disc" value="40" autocomplete="off"></div>
+          <div class="field"><label for="m-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="m-tax" value="9.75" autocomplete="off"></div>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div class="card">
+          <h2>Cột 1</h2>
+          <div class="grid" style="grid-template-columns:1fr;margin-bottom:12px">
+            <div class="field"><label for="m-r1">Reward ($)</label><input type="text" inputmode="decimal" id="m-r1" value="15" autocomplete="off"></div>
+          </div>
+          <div class="result" aria-live="polite">
+            <div class="label">Pay</div>
+            <div class="big" id="m-out1">$0.00</div>
+            <div class="note" id="m-note1"></div>
+          </div>
+          <div class="rows" id="m-rows1" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h2>Cột 2</h2>
+          <div class="grid" style="grid-template-columns:1fr;margin-bottom:12px">
+            <div class="field"><label for="m-r2">Reward ($)</label><input type="text" inputmode="decimal" id="m-r2" value="25" autocomplete="off"></div>
+          </div>
+          <div class="result" aria-live="polite">
+            <div class="label">Pay</div>
+            <div class="big" id="m-out2">$0.00</div>
+            <div class="note" id="m-note2"></div>
+          </div>
+          <div class="rows" id="m-rows2" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var num = function (id) {
+    var n = parseFloat(String($(id).value).replace(',', '.'));
+    return isFinite(n) && n > 0 ? n : 0;
+  };
+  var r2 = function (x) { return Math.round((x + Number.EPSILON) * 100) / 100; };
+  var usd = function (x) { return '$' + r2(x).toFixed(2); };
+  var row = function (label, val, cls) {
+    return '<div class="row ' + (cls || '') + '"><span>' + label + '</span><b>' + val + '</b></div>';
+  };
+
+  function calcCvs() {
+    var price = num('c-price');
+    var qty = Math.max(0, Math.floor(num('c-qty')));
+    var pct = Math.min(100, num('c-pct'));
+    var off = num('c-off');
+    var maf = num('c-maf');
+    var eb = num('c-eb');
+    var taxRate = num('c-tax') / 100;
+    var mafPre = $('c-maf-pre').checked;
+
+    var subtotal = r2(price * qty);
+    var dealItems = 0, dealLabel = 'Deal %';
+    if (pct > 0 && qty >= 2) { dealItems = Math.floor(qty / 2); dealLabel = 'Buy 1 Get ' + pct + '% off (' + dealItems + ' món)'; }
+    else if (pct > 0 && qty === 1) { dealItems = 1; dealLabel = pct + '% off'; }
+    var dealDisc = r2(dealItems * price * pct / 100);
+
+    var afterDeal = subtotal - dealDisc;
+    var beforeTax = Math.max(0, r2(afterDeal - off - (mafPre ? maf : 0)));
+    var tax = r2(beforeTax * taxRate);
+    var afterTax = r2(beforeTax + tax - (mafPre ? 0 : maf));
+    if (afterTax < 0) afterTax = 0;
+    var out = r2(afterTax - eb);
+    var leftover = out < 0 ? -out : 0;
+    if (out < 0) out = 0;
+
+    var big = $('c-out');
+    big.textContent = usd(out);
+    big.className = 'big ' + (out > 0 ? 'pay' : 'free');
+    $('c-note').textContent = out === 0
+      ? 'Free' + (leftover > 0 ? ', dư ExtraBucks ' + usd(leftover) + ' (không hoàn tiền mặt)' : '')
+      : (eb > 0 ? 'After tax ' + usd(afterTax) + ' trừ ExtraBucks ' + usd(eb) : '');
+
+    $('c-rows').innerHTML =
+      row('Subtotal (' + qty + ' × ' + usd(price) + ')', usd(subtotal)) +
+      row(dealLabel, '− ' + usd(dealDisc)) +
+      row('$ off', '− ' + usd(off)) +
+      row('Maf coupon' + (mafPre ? ' (trước thuế)' : ' (sau thuế)'), '− ' + usd(maf)) +
+      row('Before tax', usd(beforeTax)) +
+      row('Thuế ' + (taxRate * 100).toFixed(3).replace(/\.?0+$/, '') + '%', '+ ' + usd(tax)) +
+      row('After tax', usd(afterTax)) +
+      row('ExtraBucks', '− ' + usd(eb)) +
+      row('Out of pocket', usd(out), 'total');
+  }
+
+  function calcMadewellCol(n) {
+    var price = num('m-price');
+    var disc = Math.min(100, num('m-disc')) / 100;
+    var taxRate = num('m-tax') / 100;
+    var reward = num('m-r' + n);
+
+    var afterDisc = r2(price * (1 - disc));
+    var tax = r2(afterDisc * taxRate);
+    var total = r2(afterDisc + tax);
+    var pay = r2(total - reward);
+    var unused = pay < 0 ? -pay : 0;
+    if (pay < 0) pay = 0;
+
+    var big = $('m-out' + n);
+    big.textContent = usd(pay);
+    big.className = 'big ' + (pay > 0 ? 'pay' : 'free');
+    $('m-note' + n).textContent = pay === 0
+      ? 'Free' + (unused > 0 ? ', reward dư ' + usd(unused) : '')
+      : '';
+
+    $('m-rows' + n).innerHTML =
+      row('After discount', usd(afterDisc)) +
+      (taxRate > 0 ? row('Thuế', '+ ' + usd(tax)) : '') +
+      row('Reward', '− ' + usd(reward)) +
+      row('Pay', usd(pay), 'total');
+  }
+
+  function calcAll() { calcCvs(); calcMadewellCol(1); calcMadewellCol(2); }
+
+  var tabs = { cvs: $('cvs'), madewell: $('madewell') };
+  function show(name) {
+    if (!tabs[name]) name = 'cvs';
+    Object.keys(tabs).forEach(function (k) {
+      tabs[k].hidden = k !== name;
+      $('tab-' + k).setAttribute('aria-selected', k === name ? 'true' : 'false');
+    });
+  }
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var name = b.getAttribute('data-tab');
+      show(name);
+      try { location.hash = name; } catch (e) {}
+    });
+  });
+  window.addEventListener('hashchange', function () { show(location.hash.replace('#', '')); });
+
+  document.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', calcAll); });
+
+  $('reset').addEventListener('click', function () {
+    ['c-price','c-qty','c-pct','c-off','c-maf','c-eb','m-price','m-r1','m-r2'].forEach(function (id) { $(id).value = ''; });
+    $('c-tax').value = '9.375'; $('m-tax').value = '9.75'; $('m-disc').value = '40';
+    $('c-maf-pre').checked = true;
+    calcAll();
+    $('c-price').focus();
+  });
+
+  show(location.hash.replace('#', ''));
+  calcAll();
+})();
+</script>
+</body>
+</html>
