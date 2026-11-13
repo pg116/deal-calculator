@@ -87,6 +87,29 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .cols .result { padding: 0; }
 .cols .rows .row { flex-direction: column; gap: 0; }
 @media (min-width: 420px) { .cols .rows .row { flex-direction: row; } }
+
+/* CVS tab: compact so the whole calculator fits one iPhone Pro Max screen without scrolling. */
+.g3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.span3 { grid-column: 1 / -1; }
+#cvs .span2 { grid-column: span 2; }
+#cvs .card { padding: 10px 12px; border-radius: 14px; }
+#cvs .result { gap: 0; }
+#cvs .result .label { font-size: 12px; }
+#cvs .result .big { font-size: 38px; }
+#cvs .result .note { font-size: 12px; min-height: 16px; }
+#cvs .field { gap: 2px; }
+#cvs .field label { font-size: 12px; white-space: nowrap; }
+#cvs .field input[type="text"] { font-size: 17px; padding: 7px 8px; border-radius: 9px; }
+#cvs .check { font-size: 13px; padding: 0; }
+#cvs .check input { width: 18px; height: 18px; }
+#cvs .hint { font-size: 11px; line-height: 1.3; }
+#cvs .row { padding: 4px 0; font-size: 13.5px; }
+#cvs .row.total { font-size: 15px; }
+main { gap: 10px; }
+body { padding-top: 10px; padding-bottom: 24px; }
+.tab { padding: 9px; font-size: 16px; }
+h1 { font-size: 19px; }
+.ghost { padding: 6px 12px; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: no-preference) { .tab { transition: background .15s; } }
 </style>
@@ -105,7 +128,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 
   <!-- CVS -->
   <section id="cvs" class="panel" aria-labelledby="tab-cvs">
-    <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-direction:column;gap:10px">
       <div class="card result" aria-live="polite">
         <div class="label">Out of pocket</div>
         <div class="big" id="c-out">$0.00</div>
@@ -113,17 +136,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
       </div>
 
       <div class="card">
-        <div class="grid">
-          <div class="field key"><label for="c-price">Regular price ($)</label><input type="text" inputmode="decimal" id="c-price" value="7.79" autocomplete="off"></div>
+        <div class="grid g3">
+          <div class="field key"><label for="c-price">Price ($)</label><input type="text" inputmode="decimal" id="c-price" value="7.79" autocomplete="off"></div>
           <div class="field key"><label for="c-qty">QTY</label><input type="text" inputmode="numeric" id="c-qty" value="2" autocomplete="off"></div>
-          <div class="field"><label for="c-pct">Deal % off</label><input type="text" inputmode="decimal" id="c-pct" value="" placeholder="vd: 40" autocomplete="off"><span class="hint" id="c-pct-hint">QTY 2+ là Buy 1 Get X% off, QTY 1 là X% off thường</span></div>
-          <div class="field"><label for="c-off">$ off (coupon, trước thuế)</label><input type="text" inputmode="decimal" id="c-off" value="8.5" autocomplete="off"></div>
+          <div class="field"><label for="c-pct">Deal % off</label><input type="text" inputmode="decimal" id="c-pct" value="" placeholder="40" autocomplete="off"></div>
+          <div class="field"><label for="c-off">$ off</label><input type="text" inputmode="decimal" id="c-off" value="8.5" autocomplete="off"></div>
           <div class="field"><label for="c-maf">Maf coupon ($)</label><input type="text" inputmode="decimal" id="c-maf" value="" autocomplete="off"></div>
           <div class="field"><label for="c-eb">ExtraBucks ($)</label><input type="text" inputmode="decimal" id="c-eb" value="5" autocomplete="off"></div>
           <div class="field"><label for="c-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="c-tax" value="9.375" autocomplete="off"></div>
-          <div class="field" style="justify-content:flex-end">
+          <div class="field span2" style="justify-content:flex-end">
             <label class="check"><input type="checkbox" id="c-maf-pre" checked> Maf trừ trước thuế</label>
           </div>
+          <div class="hint span3">QTY 2+ là Buy 1 Get X% off. QTY 1 là X% off thường. $ off trừ trước thuế.</div>
         </div>
       </div>
 
