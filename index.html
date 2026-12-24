@@ -87,6 +87,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .cols .result { padding: 0; }
 .cols .rows .row { flex-direction: column; gap: 0; }
 @media (min-width: 420px) { .cols .rows .row { flex-direction: row; } }
+.chips { display: flex; gap: 6px; margin-top: 4px; }
+.chip { flex: 1; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 7px 0; font-weight: 600; font-size: 15px; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--hi); border-left: 4px solid var(--bad); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.warn svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 
 /* CVS tab: compact so the whole calculator fits one iPhone Pro Max screen without scrolling. */
 .g3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -161,7 +166,8 @@ h1 { font-size: 19px; }
       <div class="card">
         <div class="grid">
           <div class="field key span2"><label for="m-price">Regular price ($), nhập 1 lần, 2 cột tự theo</label><input type="text" inputmode="decimal" id="m-price" value="24.99" autocomplete="off"></div>
-          <div class="field"><label for="m-disc">Discount (%)</label><input type="text" inputmode="decimal" id="m-disc" value="40" autocomplete="off"></div>
+          <div class="field"><label for="m-disc">Discount (%)</label><input type="text" inputmode="decimal" id="m-disc" value="40" autocomplete="off">
+            <div class="chips" role="group" aria-label="Discount nhanh"><button class="chip" type="button" data-disc="40" aria-pressed="true">40%</button><button class="chip" type="button" data-disc="50" aria-pressed="false">50%</button></div></div>
           <div class="field"><label for="m-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="m-tax" value="9.75" autocomplete="off"></div>
         </div>
       </div>
@@ -176,6 +182,7 @@ h1 { font-size: 19px; }
             <div class="label">Pay</div>
             <div class="big" id="m-out1">$0.00</div>
             <div class="note" id="m-note1"></div>
+            <div class="warn" id="m-warn1" role="alert" hidden></div>
           </div>
           <div class="rows" id="m-rows1" style="margin-top:8px"></div>
         </div>
@@ -188,6 +195,7 @@ h1 { font-size: 19px; }
             <div class="label">Pay</div>
             <div class="big" id="m-out2">$0.00</div>
             <div class="note" id="m-note2"></div>
+            <div class="warn" id="m-warn2" role="alert" hidden></div>
           </div>
           <div class="rows" id="m-rows2" style="margin-top:8px"></div>
         </div>
@@ -215,6 +223,8 @@ h1 { font-size: 19px; }
   };
   var r2 = function (x) { return Math.round((x + Number.EPSILON) * 100) / 100; };
   var usd = function (x) { return '$' + r2(x).toFixed(2); };
+  var WARN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2z" fill="#f5b301" stroke="#b8321f" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v6" stroke="#141a2b" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.8" r="1.2" fill="#141a2b"/></svg>';
+  var MW_MIN_SUBTOTAL = 25; /* Madewell: reward $15 hoặc $25 cần subtotal (sau discount) tối thiểu $25 */
   var row = function (label, val, cls) {
     return '<div class="row ' + (cls || '') + '"><span>' + label + '</span><b>' + val + '</b></div>';
   };
@@ -279,6 +289,17 @@ h1 { font-size: 19px; }
     var big = $('m-out' + n);
     big.textContent = usd(pay);
     big.className = 'big ' + (pay > 0 ? 'pay' : 'free');
+    var warn = $('m-warn' + n);
+    var rawSub = Math.round(price * (1 - disc) * 10000) / 10000; /* chưa làm tròn, vd 49.99 × 50% = 24.995 */
+    var fmt3 = function (x) { var s = (Math.round(x * 1000) / 1000).toFixed(3); return '$' + s.replace(/0$/, ''); };
+    if ((reward === 15 || reward === 25) && rawSub < MW_MIN_SUBTOTAL) {
+      warn.innerHTML = WARN_ICON + '<span>Subtotal thật ' + fmt3(rawSub) + ' (hiển thị làm tròn ' + usd(afterDisc) + ') chưa đủ ' + usd(MW_MIN_SUBTOTAL) + ', thiếu ' + fmt3(MW_MIN_SUBTOTAL - rawSub) + ' để dùng reward ' + usd(reward) + '</span>';
+      warn.hidden = false;
+    } else {
+      warn.innerHTML = '';
+      warn.hidden = true;
+    }
+
     $('m-note' + n).textContent = pay === 0
       ? 'Free' + (unused > 0 ? ', reward dư ' + usd(unused) : '')
       : '';
@@ -286,11 +307,21 @@ h1 { font-size: 19px; }
     $('m-rows' + n).innerHTML =
       row('After discount', usd(afterDisc)) +
       (taxRate > 0 ? row('Thuế', '+ ' + usd(tax)) : '') +
+      row('Nếu không trừ reward', usd(total)) +
       row('Reward', '− ' + usd(reward)) +
       row('Pay', usd(pay), 'total');
   }
 
-  function calcAll() { calcCvs(); calcMadewellCol(1); calcMadewellCol(2); }
+  function calcAll() {
+    calcCvs(); calcMadewellCol(1); calcMadewellCol(2);
+    var d = num('m-disc');
+    document.querySelectorAll('.chip').forEach(function (c) {
+      c.setAttribute('aria-pressed', parseFloat(c.getAttribute('data-disc')) === d ? 'true' : 'false');
+    });
+  }
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { $('m-disc').value = c.getAttribute('data-disc'); calcAll(); });
+  });
 
   var tabs = { cvs: $('cvs'), madewell: $('madewell') };
   function show(name) {
