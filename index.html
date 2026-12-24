@@ -200,7 +200,17 @@ h1 { font-size: 19px; }
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var num = function (id) {
-    var n = parseFloat(String($(id).value).replace(',', '.'));
+    var s = String($(id).value).trim();
+    var isPct = /-(pct|tax|disc)$/.test(id);
+    if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) {
+      // Both used: the last one is the decimal point (1,234.50 or 1.234,50).
+      s = s.lastIndexOf('.') > s.lastIndexOf(',') ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
+    } else if (!isPct && /^[1-9]\d{0,2}(,\d{3})+$/.test(s)) {
+      s = s.replace(/,/g, ''); // 1,234 is thousands; 7,79 and a 9,375 tax rate stay decimals.
+    } else {
+      s = s.replace(',', '.');
+    }
+    var n = parseFloat(s);
     return isFinite(n) && n > 0 ? n : 0;
   };
   var r2 = function (x) { return Math.round((x + Number.EPSILON) * 100) / 100; };
