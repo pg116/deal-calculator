@@ -364,6 +364,11 @@ h1 { font-size: 19px; }
   show(location.hash.replace('#', ''));
   calcAll();
 })();
+// The page that shows this one in a tab asks for it: back to the top.
+addEventListener("message", (e) => {
+  if (e.source !== parent || e.data?.dh !== "top") return;
+  scrollTo({ top: 0, behavior: "smooth" });
+});
 </script>
 </body>
 </html>
