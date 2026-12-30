@@ -212,7 +212,7 @@ h1 { font-size: 19px; }
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var num = function (id) {
-    var s = String($(id).value).trim();
+    var s = String($(id).value || $(id).oldPrice || '').trim();
     var isPct = /-(pct|tax|disc)$/.test(id);
     if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) {
       // Both used: the last one is the decimal point (1,234.50 or 1.234,50).
@@ -343,10 +343,18 @@ h1 { font-size: 19px; }
   });
   window.addEventListener('hashchange', function () { show(location.hash.replace('#', '')); });
 
+  // Price boxes empty themselves on focus; the old price counts until something is typed, and comes back if nothing is.
+  ['c-price', 'm-price'].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener('focus', function () { el.oldPrice = el.value; el.value = ''; });
+    el.addEventListener('input', function () { el.oldPrice = ''; });
+    el.addEventListener('blur', function () { if (!el.value) el.value = el.oldPrice || ''; el.oldPrice = ''; });
+  });
   document.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', calcAll); });
 
   $('reset').addEventListener('click', function () {
     ['c-price','c-qty','c-pct','c-off','c-maf','c-eb','m-price','m-r1','m-r2'].forEach(function (id) { $(id).value = ''; });
+    $('c-price').oldPrice = $('m-price').oldPrice = '';
     $('c-tax').value = '9.75'; $('m-tax').value = '9.75'; $('m-disc').value = '40';
     $('c-maf-pre').checked = true;
     calcAll();
