@@ -90,6 +90,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .chips { display: flex; gap: 6px; margin-top: 4px; }
 .chip { flex: 1; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 7px 0; font-weight: 600; font-size: 15px; color: var(--muted); }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.chip.city { font-size: 12px; line-height: 1.25; padding: 6px 2px; }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--hi); border-left: 4px solid var(--bad); font-size: 13px; font-weight: 600; line-height: 1.3; }
 .warn svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 
@@ -107,6 +108,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 #cvs .field input[type="text"] { font-size: 17px; padding: 7px 8px; border-radius: 9px; }
 #cvs .check { font-size: 13px; padding: 0; }
 #cvs .check input { width: 18px; height: 18px; }
+#cvs .chips { margin: 0; }
 #cvs .hint { font-size: 11px; line-height: 1.3; }
 #cvs .row { padding: 4px 0; font-size: 13.5px; }
 #cvs .row.total { font-size: 15px; }
@@ -148,8 +150,9 @@ h1 { font-size: 19px; }
           <div class="field"><label for="c-off">$ off</label><input type="text" inputmode="decimal" id="c-off" value="8.5" autocomplete="off"></div>
           <div class="field"><label for="c-maf">Maf coupon ($)</label><input type="text" inputmode="decimal" id="c-maf" value="" autocomplete="off"></div>
           <div class="field"><label for="c-eb">ExtraBucks ($)</label><input type="text" inputmode="decimal" id="c-eb" value="5" autocomplete="off"></div>
-          <div class="field"><label for="c-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="c-tax" value="9.375" autocomplete="off"></div>
+          <div class="field"><label for="c-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="c-tax" value="9.75" autocomplete="off"></div>
           <div class="field span2" style="justify-content:flex-end">
+            <div class="chips" role="group" aria-label="Thuế theo thành phố"><button class="chip city" type="button" data-for="c-tax" data-val="9.75" aria-pressed="true">Sunnyvale 9.75%</button><button class="chip city" type="button" data-for="c-tax" data-val="10" aria-pressed="false">San Jose 10%</button></div>
             <label class="check"><input type="checkbox" id="c-maf-pre" checked> Maf trừ trước thuế</label>
           </div>
           <div class="hint span3">QTY 2+ là Buy 1 Get X% off. QTY 1 là X% off thường. $ off trừ trước thuế.</div>
@@ -167,8 +170,9 @@ h1 { font-size: 19px; }
         <div class="grid">
           <div class="field key span2"><label for="m-price">Regular price ($), nhập 1 lần, 2 cột tự theo</label><input type="text" inputmode="decimal" id="m-price" value="24.99" autocomplete="off"></div>
           <div class="field"><label for="m-disc">Discount (%)</label><input type="text" inputmode="decimal" id="m-disc" value="40" autocomplete="off">
-            <div class="chips" role="group" aria-label="Discount nhanh"><button class="chip" type="button" data-disc="40" aria-pressed="true">40%</button><button class="chip" type="button" data-disc="50" aria-pressed="false">50%</button></div></div>
-          <div class="field"><label for="m-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="m-tax" value="9.75" autocomplete="off"></div>
+            <div class="chips" role="group" aria-label="Discount nhanh"><button class="chip" type="button" data-for="m-disc" data-val="40" aria-pressed="true">40%</button><button class="chip" type="button" data-for="m-disc" data-val="50" aria-pressed="false">50%</button></div></div>
+          <div class="field"><label for="m-tax">Thuế (%)</label><input type="text" inputmode="decimal" id="m-tax" value="9.75" autocomplete="off">
+            <div class="chips" role="group" aria-label="Thuế theo thành phố"><button class="chip city" type="button" data-for="m-tax" data-val="9.75" aria-pressed="true">Sunnyvale<br>9.75%</button><button class="chip city" type="button" data-for="m-tax" data-val="10" aria-pressed="false">San Jose<br>10%</button></div></div>
         </div>
       </div>
 
@@ -314,13 +318,12 @@ h1 { font-size: 19px; }
 
   function calcAll() {
     calcCvs(); calcMadewellCol(1); calcMadewellCol(2);
-    var d = num('m-disc');
     document.querySelectorAll('.chip').forEach(function (c) {
-      c.setAttribute('aria-pressed', parseFloat(c.getAttribute('data-disc')) === d ? 'true' : 'false');
+      c.setAttribute('aria-pressed', parseFloat(c.getAttribute('data-val')) === num(c.getAttribute('data-for')) ? 'true' : 'false');
     });
   }
   document.querySelectorAll('.chip').forEach(function (c) {
-    c.addEventListener('click', function () { $('m-disc').value = c.getAttribute('data-disc'); calcAll(); });
+    c.addEventListener('click', function () { $(c.getAttribute('data-for')).value = c.getAttribute('data-val'); calcAll(); });
   });
 
   var tabs = { cvs: $('cvs'), madewell: $('madewell') };
@@ -344,7 +347,7 @@ h1 { font-size: 19px; }
 
   $('reset').addEventListener('click', function () {
     ['c-price','c-qty','c-pct','c-off','c-maf','c-eb','m-price','m-r1','m-r2'].forEach(function (id) { $(id).value = ''; });
-    $('c-tax').value = '9.375'; $('m-tax').value = '9.75'; $('m-disc').value = '40';
+    $('c-tax').value = '9.75'; $('m-tax').value = '9.75'; $('m-disc').value = '40';
     $('c-maf-pre').checked = true;
     calcAll();
     $('c-price').focus();
